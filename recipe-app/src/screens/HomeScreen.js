@@ -1,6 +1,3 @@
-import RecipeCard from "../components/RecipeCard";
-import SkeletonCard from "../components/SkeletonCard";
-import { useFavorites } from "../context/FavoritesContext";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -25,6 +22,7 @@ import {
   searchMeals,
 } from "../api/mealApi";
 import RecipeCard from "../components/RecipeCard";
+import SkeletonCard from "../components/SkeletonCard";
 import { useFavorites } from "../context/FavoritesContext";
 
 export default function HomeScreen({ navigation }) {
@@ -285,24 +283,24 @@ export default function HomeScreen({ navigation }) {
               tintColor={theme.accent}
             />
           }
-ListEmptyComponent={
-  loading ? (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 2 }}>
-      {Array.from({ length: numColumns * 2 }).map((_, i) => (
-        <View key={i} style={{ width: `${100 / numColumns}%` }}>
-          <SkeletonCard />
-        </View>
-      ))}
-    </View>
-  ) : (
-    <View style={styles.centerBox}>
-      <Ionicons name="restaurant-outline" size={40} color={theme.subtext} />
-      <Text style={[styles.empty, { color: theme.subtext }]}>
-        No recipes found. Try another keyword or cuisine.
-      </Text>
-    </View>
-  )
-}
+          ListEmptyComponent={
+            loading ? (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 2 }}>
+                {Array.from({ length: numColumns * 2 }).map((_, i) => (
+                  <View key={i} style={{ width: `${100 / numColumns}%` }}>
+                    <SkeletonCard />
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View style={styles.centerBox}>
+                <Ionicons name="restaurant-outline" size={40} color={theme.subtext} />
+                <Text style={[styles.empty, { color: theme.subtext }]}>
+                  No recipes found. Try another keyword or cuisine.
+                </Text>
+              </View>
+            )
+          }
           renderItem={({ item }) => (
             <RecipeCard
               meal={item}
