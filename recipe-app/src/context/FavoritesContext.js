@@ -1,92 +1,178 @@
-import React from "react";
-import { StatusBar } from "react-native";
-import { NavigationContainer } from "@react-navigation/native";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
-import { FavoritesProvider, useFavorites } from "./src/context/FavoritesContext";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import HomeScreen from "./src/screens/HomeScreen";
-import FavoritesScreen from "./src/screens/FavoritesScreen";
-import GroceryScreen from "./src/screens/GroceryScreen";
-import AiChefScreen from "./src/screens/AiChefScreen";
-import RecipeDetailScreen from "./src/screens/RecipeDetailScreen";
+const FavoritesContext = createContext();
 
-const Tab = createBottomTabNavigator();
-const Stack = createNativeStackNavigator();
+const lightTheme = {
+  isDark: false,
+  bg: "#F8FAFC",
+  card: "#FFFFFF",
+  text: "#0F172A",
+  subtext: "#64748B",
+  accent: "#EA580C",
+  pillBg: "#F1F5F9",
+  border: "#E2E8F0",
+};
 
-function MainTabs() {
-  const { theme, groceryList = [] } = useFavorites();
-  const uncheckedCount = groceryList.filter((item) => !item.checked).length;
+const darkTheme = {
+  isDark: true,
+  bg: "#0B1120",
+  card: "#1E293B",
+  text: "#F8FAFC",
+  subtext: "#94A3B8",
+  accent: "#F97316",
+  pillBg: "#334155",
+  border: "#334155",
+};
+
+export function FavoritesProvider({ children }) {
+  const [favorites, setFavorites] = useState([]);
+  const [recent, setRecent] = useState([]);
+  const [notes, setNotes] = useState({});
+  const [ratings, setRatings] = useState({});
+  const [isDark, setIsDark] = useState(false);
+  const [groceryList, setGroceryList] = useState([]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [
+          savedFavs,
+          savedRecent,
+          savedNotes,
+          savedRatings,
+          savedTheme,
+          savedGrocery,
+        ] = await Promise.all([
+          AsyncStorage.getItem("@favorites"),
+          AsyncStorage.getItem("@recent_meals"),
+          AsyncStorage.getItem("@recipe_notes"),
+          AsyncStorage.getItem("@recipe_ratings"),
+          AsyncStorage.getItem("@theme_dark"),
+          AsyncStorage.getItem("@grocery_list"),
+        ]);
+
+        if (savedFavs) setFavorites(JSON.parse(savedFavs));
+        if (savedRecent) setRecent(JSON.parse(savedRecent));
+        if (savedNotes) setNotes(JSON.parse(savedNotes));
+        if (savedRatings) setRatings(JSON.parse(savedRatings));
+        if (savedTheme !== null) setIsDark(JSON.parse(savedTheme));
+        if (savedGrocery) setGroceryList(JSON.parse(savedGrocery));
+      } catch (e) {
+        console.error("Failed to load storage:", e);
+      }
+    })();
+  }, []);
+
+  const toggleFavorite = async (meal) => {
+    if (!meal?.idMeal) return;
+    const exists = favorites.some((item) => item.idMeal === meal.idMeal);
+    const updated = exists
+      ? favorites.filter((item) => item.idMeal !== meal.idMeal)
+      : [meal, ...favorites];
+    setFavorites(updated);
+    await AsyncStorage.setItem("@favorites", JSON.stringify(updated));
+  };
+
+  const isFavorite = (idMeal) =>
+    favorites.some((item) => item.idMeal === idMeal);
+
+  const addToRecent = async (meal) => {
+    if (!meal?.idMeal) return;
+    const filtered = recent.filter((item) => item.idMeal !== meal.idMeal);
+    const updated = [meal, ...filtered].slice(0, 8);
+    setRecent(updated);
+    await AsyncStorage.setItem("@recent_meals", JSON.stringify(updated));
+  };
+
+  const saveNote = async (idMeal, text) => {
+    const updated = { ...notes, [idMeal]: text };
+    setNotes(updated);
+    await AsyncStorage.setItem("@recipe_notes", JSON.stringify(updated));
+  };
+
+  const saveRating = async (idMeal, stars) => {
+    const updated = { ...ratings, [idMeal]: stars };
+    setRatings(updated);
+    await AsyncStorage.setItem("@recipe_ratings", JSON.stringify(updated));
+  };
+
+  const toggleTheme = async () => {
+    const next = !isDark;
+    setIsDark(next);
+    await AsyncStorage.setItem("@theme_dark", JSON.stringify(next));
+  };
+
+  const saveGrocery = async (updated) => {
+    setGroceryList(updated);
+    await AsyncStorage.setItem("@grocery_list", JSON.stringify(updated));
+  };
+
+  const addToGrocery = (items) => {
+    const existingNames = new Set(
+      groceryList.map((i) => i.name.toLowerCase())
+    );
+    const fresh = items
+      .filter(
+        (item) => item.name && !existingNames.has(item.name.toLowerCase())
+      )
+      .map((item) => ({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: item.name.trim(),
+        measure: item.measure?.trim() || "",
+        recipeTitle: item.recipeTitle || "",
+        checked: false,
+      }));
+    if (fresh.length > 0) saveGrocery([...fresh, ...groceryList]);
+  };
+
+  const toggleGroceryItem = (id) => {
+    saveGrocery(
+      groceryList.map((item) =>
+        item.id === id ? { ...item, checked: !item.checked } : item
+      )
+    );
+  };
+
+  const removeGroceryItem = (id) => {
+    saveGrocery(groceryList.filter((item) => item.id !== id));
+  };
+
+  const clearCheckedGrocery = () => {
+    saveGrocery(groceryList.filter((item) => !item.checked));
+  };
+
+  const theme = isDark ? darkTheme : lightTheme;
 
   return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerStyle: { backgroundColor: theme.card },
-        headerTintColor: theme.text,
-        tabBarStyle: {
-          backgroundColor: theme.card,
-          borderTopColor: theme.border,
-        },
-        tabBarActiveTintColor: theme.accent,
-        tabBarInactiveTintColor: theme.subtext,
-        tabBarIcon: ({ focused, color, size }) => {
-          const icons = {
-            Discover: focused ? "restaurant" : "restaurant-outline",
-            Favorites: focused ? "heart" : "heart-outline",
-            Grocery: focused ? "cart" : "cart-outline",
-            "AI Chef": focused ? "sparkles" : "sparkles-outline",
-          };
-          return <Ionicons name={icons[route.name]} size={size} color={color} />;
-        },
-      })}
+    <FavoritesContext.Provider
+      value={{
+        favorites,
+        toggleFavorite,
+        isFavorite,
+        recent,
+        recentMeals: recent,
+        addToRecent,
+        addRecent: addToRecent,
+        notes,
+        saveNote,
+        ratings,
+        saveRating,
+        isDark,
+        darkMode: isDark,
+        toggleTheme,
+        theme,
+        groceryList,
+        addToGrocery,
+        toggleGroceryItem,
+        removeGroceryItem,
+        clearCheckedGrocery,
+      }}
     >
-      <Tab.Screen name="Discover" component={HomeScreen} />
-      <Tab.Screen name="Favorites" component={FavoritesScreen} />
-      <Tab.Screen
-        name="Grocery"
-        component={GroceryScreen}
-        options={{
-          tabBarBadge: uncheckedCount > 0 ? uncheckedCount : undefined,
-        }}
-      />
-      <Tab.Screen name="AI Chef" component={AiChefScreen} />
-    </Tab.Navigator>
+      {children}
+    </FavoritesContext.Provider>
   );
 }
 
-function RootNavigator() {
-  const { theme } = useFavorites();
-
-  return (
-    <NavigationContainer>
-      <StatusBar barStyle={theme.isDark ? "light-content" : "dark-content"} />
-      <Stack.Navigator
-        screenOptions={{
-          headerStyle: { backgroundColor: theme.card },
-          headerTintColor: theme.text,
-          contentStyle: { backgroundColor: theme.bg },
-        }}
-      >
-        <Stack.Screen
-          name="MainTabs"
-          component={MainTabs}
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="RecipeDetail"
-          component={RecipeDetailScreen}
-          options={{ title: "Recipe Details" }}
-        />
-      </Stack.Navigator>
-    </NavigationContainer>
-  );
-}
-
-export default function App() {
-  return (
-    <FavoritesProvider>
-      <RootNavigator />
-    </FavoritesProvider>
-  );
-}
+export const useFavorites = () => useContext(FavoritesContext);
+export default FavoritesContext;
