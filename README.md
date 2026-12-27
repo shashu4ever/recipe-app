@@ -2,7 +2,7 @@
 
 A cross-platform **React Native & Expo** recipe discovery app powered by [TheMealDB API](https://www.themealdb.com/), built for mobile and web with local persistence, responsive layouts, and a dark/light theme.
 
-🔗 **Live Demo:** [https://recipe-app-red-hat6.vercel.app](https://recipe-app-red-hat6.vercel.app)
+🔗 **Live Demo:** [https://recipe-app-red-hat6.vercel.app](https://shashank-kitchen-99.vercel.app/)
 
 ---
 
